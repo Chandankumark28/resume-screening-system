@@ -1,0 +1,10 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {"name": "Django backend", "type": "debugpy", "request": "launch", "program": "${workspaceFolder}/backend/manage.py",
+     "args": ["runserver", "8000"], "django": true, "cwd": "${workspaceFolder}/backend"},
+    {"name": "FastAPI AI service", "type": "debugpy", "request": "launch", "module": "uvicorn",
+     "args": ["ai_service.main:app", "--port", "8001", "--reload"], "cwd": "${workspaceFolder}"},
+    {"name": "Train all models", "type": "debugpy", "request": "launch", "module": "ai_service.training.train_all", "cwd": "${workspaceFolder}"}
+  ]
+}

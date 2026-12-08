@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skill gap analysis · TalentMatch AI</title>
+<link rel="stylesheet" href="/css/styles.css">
+<script src="/js/app.js"></script>
+</head>
+<body>
+<main class="container">
+  <div class="page-head"><div><h1>Skill gap analysis</h1><p class="muted">Compare your skills with market demand for a career track, or with a specific job.</p></div></div>
+  <div id="alert" class="hidden"></div>
+  <div class="card"><div class="row">
+    <div style="min-width:240px"><label for="category">Career track (market demand)</label><select id="category"></select></div>
+    <div style="min-width:240px"><label for="job">…or a specific job</label><select id="job"><option value="">— choose a recommended job —</option></select></div>
+  </div></div>
+  <div id="result" style="margin-top:1rem"><span class="spinner"></span></div>
+</main>
+<script>
+const CATS = ["Backend Developer", "Data Analyst", "DevOps Engineer", "Frontend Developer", "Full Stack Developer", "Machine Learning Engineer", "Mobile Developer"];
+document.addEventListener("DOMContentLoaded", async () => {
+  if (!requireRole("candidate")) return;
+  const me = await api("/candidates/me/");
+  $("#category").innerHTML = `<option value="">My predicted category${me.predicted_category ? " (" + esc(me.predicted_category) + ")" : ""}</option>` + CATS.map(c => `<option>${c}</option>`).join("");
+  const recs = await api("/recommendations/?page_size=50");
+  $("#job").innerHTML += recs.results.map(r => `<option value="${r.job.id}">${esc(r.job.title)} – ${esc(r.job.company)} (${Math.round(r.match_score)}%)</option>`).join("");
+  if (qs("job_id")) $("#job").value = qs("job_id");
+  const load = async () => {
+    $("#result").innerHTML = '<span class="spinner"></span>';
+    try {
+      const jobId = $("#job").value;
+      const d = await api(jobId ? `/candidates/me/skill-gap/?job_id=${jobId}` : `/candidates/me/skill-gap/?category=${encodeURIComponent($("#category").value)}`);
+      const cov = `<div class="card stat"><div class="label">Coverage of ${d.mode === "job" ? "required skills" : "high-demand skills"}</div><div class="value">${d.coverage_percent}%</div><div class="progress"><div style="width:${d.coverage_percent}%"></div></div></div>`;
+      if (d.mode === "job") {
+        $("#result").innerHTML = `<div class="grid grid-2">${cov}<div class="card"><h3>${esc(d.job.title)}</h3><p class="muted">${esc(d.job.company)}</p><a href="/job-details.html?id=${d.job.id}">View job →</a></div></div>
+          <div class="grid grid-3" style="margin-top:1rem"><div class="card"><h2>Skills you have</h2>${tags(d.have, "tag-have")}</div>
+          <div class="card"><h2>Missing required</h2>${tags(d.missing_required, "tag-missing")}</div><div class="card"><h2>Missing preferred</h2>${tags(d.missing_preferred, "tag-soft")}</div></div>`;
+      } else {
+        $("#result").innerHTML = `<div class="grid grid-2">${cov}<div class="card"><h3>${esc(d.category)}</h3><p class="muted">${d.jobs_analysed} active job postings analysed.</p>
+          <b>High-demand skills you are missing</b>${tags(d.missing_high_demand, "tag-missing")}</div></div>
+          <div class="card" style="margin-top:1rem"><h2>Market demand (% of postings requiring the skill)</h2>
+          ${bars(d.skills.map(s => ({ label: (s.have ? "✓ " : "✗ ") + s.skill, value: s.demand_percent })), { suffix: "%", max: 100 })}
+          <p class="small muted">✓ = you have this skill · ✗ = gap</p></div>`;
+      }
+    } catch (e) { $("#result").innerHTML = ""; showAlert($("#alert"), e.message); }
+  };
+  $("#category").onchange = () => { $("#job").value = ""; load(); };
+  $("#job").onchange = load;
+  load();
+});
+</script></body></html>

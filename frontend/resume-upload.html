@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Upload resume · TalentMatch AI</title>
+<link rel="stylesheet" href="/css/styles.css">
+<script src="/js/app.js"></script>
+</head>
+<body>
+<main class="container">
+  <div class="page-head"><div><h1>Upload your resume</h1><p class="muted">PDF or DOCX, up to 5 MB. Scanned PDFs are processed with OpenCV + OCR when the OCR engine is installed.</p></div></div>
+  <div id="alert" class="hidden"></div>
+  <div class="grid grid-2">
+    <div class="card">
+      <label class="dropzone" id="drop" for="file"><div style="font-size:2rem">📄</div><b>Drag &amp; drop your resume here</b><div class="muted small">or click to choose a file</div><div id="fname" class="small" style="margin-top:.5rem"></div></label>
+      <input type="file" id="file" accept=".pdf,.docx" class="hidden">
+      <button class="btn" id="upload" style="width:100%;margin-top:1rem" disabled>Analyse resume</button>
+      <p class="small muted" style="margin-top:.75rem">Pipeline: validation → text extraction → cleaning &amp; stop-word removal → skill / education / experience extraction → ML predictions → job recommendations.</p>
+    </div>
+    <div class="card"><h2>Previous uploads</h2><div id="history"><span class="spinner"></span></div></div>
+  </div>
+</main>
+<script>
+document.addEventListener("DOMContentLoaded", async () => {
+  if (!requireRole("candidate")) return;
+  const input = $("#file"), drop = $("#drop"), btn = $("#upload");
+  const pick = (f) => { if (!f) return; const dt = new DataTransfer(); dt.items.add(f); input.files = dt.files; $("#fname").textContent = `${f.name} (${(f.size / 1024).toFixed(0)} KB)`; btn.disabled = false; };
+  input.onchange = () => pick(input.files[0]);
+  ["dragenter", "dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("drag"); }));
+  ["dragleave", "drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("drag"); }));
+  drop.addEventListener("drop", e => pick(e.dataTransfer.files[0]));
+  btn.onclick = async () => {
+    const f = input.files[0];
+    if (!f) return;
+    if (!/\.(pdf|docx)$/i.test(f.name)) return showAlert($("#alert"), "Only PDF and DOCX files are supported.");
+    if (f.size > 5 * 1024 * 1024) return showAlert($("#alert"), "File is larger than 5 MB.");
+    const form = new FormData(); form.append("file", f);
+    setLoading(btn, true, "Analysing (this can take a few seconds)...");
+    try {
+      const r = await api("/resumes/", { method: "POST", form });
+      location.href = `/resume-analysis.html?id=${r.id}`;
+    } catch (e) { showAlert($("#alert"), e.message); setLoading(btn, false); loadHistory(); }
+  };
+  async function loadHistory() {
+    const d = await api("/resumes/");
+    $("#history").innerHTML = d.results.length ? `<table><tr><th>File</th><th>Status</th><th>Uploaded</th></tr>${d.results.map(r => `<tr>
+      <td>${r.status === "processed" ? `<a href="/resume-analysis.html?id=${r.id}">${esc(r.original_filename)}</a>` : esc(r.original_filename)}</td>
+      <td><span class="badge badge-${r.status === "processed" ? "shortlisted" : r.status === "failed" ? "rejected" : "applied"}">${esc(r.status)}</span></td><td>${fmtDate(r.uploaded_at)}</td></tr>`).join("")}</table>`
+      : '<div class="empty">No resumes uploaded yet.</div>';
+  }
+  loadHistory();
+});
+</script></body></html>

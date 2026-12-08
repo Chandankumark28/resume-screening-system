@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Analytics · TalentMatch AI</title>
+<link rel="stylesheet" href="/css/styles.css">
+<script src="/js/app.js"></script>
+</head>
+<body>
+<main class="container">
+  <div class="page-head"><div><h1>Analytics dashboard</h1><p class="muted">Platform-wide skill demand, talent supply and your applicant statistics (computed with Pandas/NumPy).</p></div></div>
+  <div id="alert" class="hidden"></div>
+  <div class="grid grid-4" id="totals"></div>
+  <div class="grid grid-2" style="margin-top:1rem">
+    <div class="card"><h2>Most demanded skills</h2><div id="demand"></div></div>
+    <div class="card"><h2>Skill gap (demand − supply, pp)</h2><div id="gap"></div><p class="small muted">Positive = more demanded by jobs than available among candidates.</p></div>
+    <div class="card"><h2>Job category distribution</h2><div id="cats"></div></div>
+    <div class="card"><h2>Candidate experience distribution</h2><div id="exp"></div></div>
+    <div class="card"><h2>Your applicants: status</h2><div id="rstatus"></div></div>
+    <div class="card"><h2>Your applicants: match score distribution</h2><div id="rhist"></div><div id="rstats" class="small muted"></div></div>
+    <div class="card"><h2>Applications per job (yours)</h2><div id="perjob"></div></div>
+    <div class="card"><h2>Top skills among your applicants</h2><div id="appskills"></div></div>
+  </div>
+  <div class="card" style="margin-top:1rem"><h2>Server-rendered charts (Matplotlib / Seaborn)</h2><div class="grid grid-2" id="pngs"></div></div>
+</main>
+<script>
+document.addEventListener("DOMContentLoaded", async () => {
+  if (!requireRole("recruiter", "admin")) return;
+  try {
+    const [p, r] = await Promise.all([api("/analytics/platform/"), api("/analytics/recruiter/")]);
+    const tile = (l, v) => `<div class="card stat"><div class="label">${l}</div><div class="value">${v}</div></div>`;
+    $("#totals").innerHTML = tile("Active jobs", p.totals.active_jobs) + tile("Candidates", p.totals.candidates) + tile("Applications", p.totals.applications)
+      + tile("Mean readiness*", p.readiness_summary ? p.readiness_summary.mean : "–");
+    $("#demand").innerHTML = bars(p.most_demanded_skills);
+    $("#gap").innerHTML = bars(p.skill_gap, { color: "var(--danger)" });
+    $("#cats").innerHTML = bars(p.job_category_distribution, { color: "var(--violet)" });
+    $("#exp").innerHTML = bars(p.experience_distribution, { color: "#ea580c" });
+    $("#rstatus").innerHTML = bars(r.status_distribution, { color: "var(--success)" });
+    $("#rhist").innerHTML = bars(r.match_score_histogram);
+    if (r.match_score_stats) $("#rstats").textContent = `mean ${r.match_score_stats.mean} · median ${r.match_score_stats.median} · 90th percentile ${r.match_score_stats.p90} (n=${r.match_score_stats.n})`;
+    $("#perjob").innerHTML = bars(r.applications_per_job);
+    $("#appskills").innerHTML = bars(r.applicant_top_skills, { color: "#0d9488" });
+    // PNG endpoints need the JWT header, so fetch them as blobs.
+    for (const name of ["most-demanded-skills", "skill-gap", "job-categories", "application-status"]) {
+      const res = await fetch(`/api/analytics/charts/${name}.png`, { headers: { Authorization: `Bearer ${Auth.access}` } });
+      if (res.ok) $("#pngs").insertAdjacentHTML("beforeend", `<img alt="${name} chart" style="width:100%;border:1px solid var(--border);border-radius:8px" src="${URL.createObjectURL(await res.blob())}">`);
+    }
+  } catch (e) { showAlert($("#alert"), e.message); }
+});
+</script></body></html>

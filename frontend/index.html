@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Resume Screening & Job Matching · TalentMatch AI</title>
+<link rel="stylesheet" href="/css/styles.css">
+<script src="/js/app.js"></script>
+</head>
+<body>
+<section class="hero"><div class="hero-inner">
+  <div>
+    <span class="eyebrow"><span class="dot"></span>AI-powered recruitment platform</span>
+    <h1>Find the <span class="hl">right job</span>.<br>Hire the <span class="hl">right talent</span>.</h1>
+    <p class="lead">Upload a resume and TalentMatch AI reads it, extracts skills, education and experience, and recommends the jobs that fit, each with a clear match percentage.</p>
+    <div class="row" style="margin-top:1.8rem" id="ctaRow"><a class="btn" href="/register.html">Get started free →</a><a class="btn btn-outline" href="/login.html">Log in</a></div>
+    <div class="trust"><div><b>85+</b><span>skills recognised</span></div><div><b>6</b><span>AI models</span></div><div><b>PDF · DOCX</b><span>resume formats</span></div></div>
+  </div>
+  <div class="hero-card">
+    <div class="head"><i></i><i></i><i></i>&nbsp; Your top matches</div>
+    <div class="mini"><div class="score high" style="--p:86"><span>86%</span></div><div><b>Machine Learning Engineer</b><div class="muted small">python · tensorflow · nlp</div></div></div>
+    <div class="mini"><div class="score mid" style="--p:58"><span>58%</span></div><div><b>Data Analyst</b><div class="muted small">sql · pandas · power bi</div></div></div>
+    <div class="mini"><div class="score low" style="--p:31"><span>31%</span></div><div><b>iOS Developer</b><div class="muted small">swift · ios · firebase</div></div></div>
+    <p class="small" style="margin:.4rem 0 0;opacity:.75">Example preview</p>
+  </div>
+</div></section>
+
+<section class="features"><div class="grid grid-3">
+  <div class="card"><div class="feature-icon">📄</div><h3>Smart resume parsing</h3><p class="muted">Reads PDF and Word resumes, cleans up scanned pages with OpenCV and OCR, and extracts skills, education and experience automatically.</p></div>
+  <div class="card"><div class="feature-icon">🎯</div><h3>Explainable job matching</h3><p class="muted">Each match % combines text similarity, required-skill coverage and experience fit, and shows you exactly why.</p></div>
+  <div class="card"><div class="feature-icon">📈</div><h3>Skill gap insights</h3><p class="muted">See which in-demand skills you are missing, for one job or for your whole career track.</p></div>
+  <div class="card"><div class="feature-icon">🏆</div><h3>Candidate ranking</h3><p class="muted">Recruiters rank applicants against job requirements and search the talent pool by skills.</p></div>
+  <div class="card"><div class="feature-icon">🧠</div><h3>Machine-learning insights</h3><p class="muted">Career-category prediction, skill clusters, a seniority estimate and an experimental readiness score.</p></div>
+  <div class="card"><div class="feature-icon">📊</div><h3>Hiring analytics</h3><p class="muted">Skill demand versus supply, application funnels and match-score distributions in one dashboard.</p></div>
+</div></section>
+
+<section class="section">
+  <div class="section-title"><h2>How it works</h2><p class="muted">From resume to shortlist in four steps</p></div>
+  <div class="grid grid-4 steps">
+    <div class="card step"><h3>Upload your resume</h3><p class="muted small">PDF or DOCX up to 5 MB.</p></div>
+    <div class="card step"><h3>AI analyses it</h3><p class="muted small">Skills, education, experience and career predictions.</p></div>
+    <div class="card step"><h3>Get matched</h3><p class="muted small">Jobs ranked by match %, with your skill gaps.</p></div>
+    <div class="card step"><h3>Apply and track</h3><p class="muted small">Recruiters review, rank and shortlist.</p></div>
+  </div>
+</section>
+
+<section class="cta"><h2>Ready to find your best match?</h2><p style="opacity:.9">Create a free candidate or recruiter account in under a minute.</p>
+  <a class="btn" href="/register.html">Create account</a></section>
+<script>document.addEventListener("DOMContentLoaded",()=>{ if (Auth.user) $("#ctaRow").innerHTML = `<a class="btn" href="${homeFor(Auth.user.role)}">Go to my dashboard →</a>`; });</script>
+</body></html>

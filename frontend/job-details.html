@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Job details · TalentMatch AI</title>
+<link rel="stylesheet" href="/css/styles.css">
+<script src="/js/app.js"></script>
+</head>
+<body>
+<main class="container">
+  <div id="alert" class="hidden"></div>
+  <div id="content"><span class="spinner"></span></div>
+</main>
+<script>
+document.addEventListener("DOMContentLoaded", async () => {
+  const user = requireRole();
+  if (!user) return;
+  const id = qs("id");
+  try {
+    const job = await api(`/jobs/${id}/`);
+    let matchHtml = "", applyHtml = "";
+    if (user.role === "candidate") {
+      try {
+        const m = await api(`/jobs/${id}/match/`);
+        matchHtml = `<div class="card"><h2>Your match</h2><div class="row">${scoreRing(m.match_score)}<div class="small">
+          Text similarity ${Math.round(m.components.text_similarity * 100)}%<br>Required skills ${Math.round(m.components.required_coverage * 100)}%<br>
+          Preferred skills ${Math.round(m.components.preferred_coverage * 100)}%<br>Experience fit ${Math.round(m.components.experience_fit * 100)}%</div></div>
+          <h3 style="margin-top:1rem">You have</h3>${tags(m.matched_skills, "tag-have")}<h3 style="margin-top:.75rem">Missing</h3>${tags(m.missing_skills, "tag-missing")}
+          <a class="small" href="/skill-gap.html?job_id=${id}">Full skill gap →</a></div>`;
+      } catch (e) { matchHtml = `<div class="card"><p class="muted">${esc(e.message)}</p></div>`; }
+      applyHtml = `<div class="card"><h2>Apply</h2><div class="field"><label for="cover">Cover letter (optional)</label><textarea id="cover" maxlength="5000"></textarea></div>
+        <button class="btn" id="apply">Submit application</button><div id="applyMsg" class="hidden" style="margin-top:.75rem"></div></div>`;
+    } else if (user.role !== "candidate") {
+      applyHtml = `<div class="card"><h2>Recruiter actions</h2><div class="row"><a class="btn" href="/candidate-search.html?job=${id}">Rank candidates</a><a class="btn btn-outline" href="/job-management.html?edit=${id}">Edit job</a></div>
+        <p class="muted small" style="margin-top:.75rem">${job.applicant_count} applicant(s)</p></div>`;
+    }
+    $("#content").innerHTML = `<div class="page-head"><div><h1>${esc(job.title)}</h1>
+      <div class="meta"><span>${esc(job.company)}</span><span>${esc(job.location)}</span><span>${esc(job.employment_type)}</span><span>${esc(job.category)}</span>
+      <span>${Number(job.min_experience)}+ years</span>${job.salary_max ? `<span>${money(job.salary_min)} – ${money(job.salary_max)}</span>` : ""}<span>Posted ${fmtDate(job.created_at)}</span></div></div></div>
+      <div class="grid grid-2"><div class="card"><h2>Description</h2><p style="white-space:pre-line">${esc(job.description)}</p>
+        <h3>Required skills</h3>${tags(job.skills.required)}<h3 style="margin-top:.75rem">Preferred skills</h3>${tags(job.skills.preferred, "tag-soft")}</div>
+        <div class="stack">${matchHtml}${applyHtml}</div></div>`;
+    const btn = $("#apply");
+    if (btn) btn.onclick = async () => {
+      setLoading(btn, true, "Submitting...");
+      try { const a = await api("/applications/", { method: "POST", body: { job: Number(id), cover_letter: $("#cover").value } });
+        showAlert($("#applyMsg"), `Application submitted${a.match_score ? ` (match ${Math.round(a.match_score)}%)` : ""}.`, "success"); btn.remove(); }
+      catch (e) { showAlert($("#applyMsg"), e.message); setLoading(btn, false); }
+    };
+  } catch (e) { $("#content").innerHTML = ""; showAlert($("#alert"), e.status === 404 ? "Job not found or no longer active." : e.message); }
+});
+</script></body></html>

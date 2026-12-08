@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Candidate dashboard · TalentMatch AI</title>
+<link rel="stylesheet" href="/css/styles.css">
+<script src="/js/app.js"></script>
+</head>
+<body>
+<main class="container">
+  <div class="page-head"><div><h1 id="hello">Dashboard</h1><p class="muted" id="sub"></p></div>
+    <a class="btn" href="/resume-upload.html">Upload resume</a></div>
+  <div id="alert" class="hidden"></div>
+  <div class="grid grid-4" id="stats"></div>
+  <div class="grid grid-2" style="margin-top:1rem">
+    <div class="card"><h2>Profile insights</h2><div id="insights"><span class="spinner"></span></div></div>
+    <div class="card"><div class="row"><h2>Top job matches</h2><span class="spacer"></span><a href="/recommended-jobs.html" class="small">View all →</a></div><div id="recs"></div></div>
+  </div>
+  <div class="card" style="margin-top:1rem"><h2>Your skills</h2><div id="skills"></div></div>
+</main>
+<script>
+document.addEventListener("DOMContentLoaded", async () => {
+  if (!requireRole("candidate")) return;
+  try {
+    const d = await api("/candidates/me/dashboard/");
+    const p = d.profile, s = d.stats;
+    $("#hello").textContent = `Hi, ${p.full_name.split(" ")[0]}`;
+    $("#sub").textContent = p.headline || "Upload your resume to unlock AI insights.";
+    const tile = (l, v) => `<div class="card stat"><div class="label">${l}</div><div class="value">${v}</div></div>`;
+    $("#stats").innerHTML = tile("Applications", s.applications) + tile("Recommended jobs", s.recommendations)
+      + tile("Avg. match score", s.average_recommendation_score ? Math.round(s.average_recommendation_score) + "%" : "–") + tile("Skills detected", s.skills);
+    $("#insights").innerHTML = d.latest_resume ? `<dl class="kv">
+      <dt>Predicted category</dt><dd>${esc(p.predicted_category || "–")}</dd>
+      <dt>Skill cluster</dt><dd>${esc(p.cluster_name || "–")}</dd>
+      <dt>Experience</dt><dd>${Number(p.years_experience)} years</dd>
+      <dt>Education</dt><dd>${esc(p.education_level)}</dd>
+      <dt>Readiness score*</dt><dd>${p.readiness_score ?? "–"} / 100 <div class="progress" style="margin-top:.3rem"><div style="width:${p.readiness_score || 0}%"></div></div></dd>
+      </dl><p class="small muted" style="margin-top:.75rem">*Experimental score from a model trained on synthetic data; not a hiring decision. <a href="/resume-analysis.html">Full analysis →</a></p>`
+      : `<div class="empty">No resume analysed yet.<br><a class="btn btn-sm" style="margin-top:.75rem" href="/resume-upload.html">Upload resume</a></div>`;
+    $("#recs").innerHTML = d.top_recommendations.length ? d.top_recommendations.map(r => `<div class="row" style="margin-bottom:.6rem">${scoreRing(r.match_score)}
+      <div><a href="/job-details.html?id=${r.job_id}"><b>${esc(r.title)}</b></a><div class="muted small">${esc(r.company)}</div></div></div>`).join("")
+      : '<div class="empty">Recommendations appear after your resume is analysed.</div>';
+    $("#skills").innerHTML = tags(p.skills.map(x => x.name));
+  } catch (e) { showAlert($("#alert"), e.message); }
+});
+</script></body></html>

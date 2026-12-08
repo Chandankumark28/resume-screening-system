@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Log in · TalentMatch AI</title>
+<link rel="stylesheet" href="/css/styles.css">
+<script src="/js/app.js"></script>
+</head>
+<body>
+<main class="auth-wrap">
+  <aside class="auth-side">
+    <div><h2>Welcome back 👋</h2><p style="opacity:.9">Pick up where you left off.</p>
+      <ul><li>See new job matches</li><li>Track your applications</li><li>Review and rank applicants</li></ul></div>
+    <div class="hero-card" style="transform:none;margin-top:2rem"><div class="mini"><div class="score high" style="--p:78"><span>78%</span></div><div><b>Backend Developer</b><div class="muted small">python · django · mysql</div></div></div></div>
+  </aside>
+  <section class="auth-form">
+    <h1>Log in</h1><p class="muted">Use your email and password.</p>
+    <div id="alert" class="hidden"></div>
+    <form id="form">
+      <div class="field"><label for="email">Email</label><input id="email" type="email" required autocomplete="email" placeholder="you@company.com"></div>
+      <div class="field"><label for="password">Password</label><input id="password" type="password" required autocomplete="current-password" placeholder="Your password"></div>
+      <button class="btn" style="width:100%" id="submit">Log in</button>
+    </form>
+    <p class="small muted" style="margin-top:1.2rem;text-align:center">New here? <a href="/register.html">Create an account</a></p>
+    <div class="alert alert-info small" style="margin-top:1rem">Demo accounts: <b>candidate@example.com</b> and <b>recruiter@example.com</b>. The password is <code>DEMO_PASSWORD</code> in your <code>.env</code> file.</div>
+  </section>
+</main>
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  $("#form").onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = $("#submit"); setLoading(btn, true, "Logging in...");
+    try {
+      const data = await api("/auth/login/", { method: "POST", body: { email: $("#email").value.trim(), password: $("#password").value } });
+      Auth.save(data);
+      const next = qs("next");
+      location.href = next && next.startsWith("/") && !next.startsWith("//") ? next : homeFor(data.user.role);
+    } catch (err) { showAlert($("#alert"), err.status === 401 ? "Invalid email or password." : err.message); setLoading(btn, false); }
+  };
+});
+</script></body></html>

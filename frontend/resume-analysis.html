@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Resume analysis · TalentMatch AI</title>
+<link rel="stylesheet" href="/css/styles.css">
+<script src="/js/app.js"></script>
+</head>
+<body>
+<main class="container">
+  <div class="page-head"><div><h1>Resume analysis</h1><p class="muted" id="sub"></p></div><a class="btn btn-outline" href="/resume-upload.html">Upload new version</a></div>
+  <div id="alert" class="hidden"></div>
+  <div id="content"><span class="spinner"></span></div>
+</main>
+<script>
+const DOMAIN_LABELS = { language: "Languages", backend: "Backend", frontend: "Frontend", database: "Databases", data: "Data & analytics", ml: "Machine learning", cloud: "Cloud", devops: "DevOps", tools: "Tools", mobile: "Mobile", soft: "Soft skills" };
+document.addEventListener("DOMContentLoaded", async () => {
+  if (!requireRole("candidate")) return;
+  try {
+    let id = qs("id");
+    if (!id) { const me = await api("/candidates/me/"); id = me.latest_resume_id; }
+    if (!id) { $("#content").innerHTML = '<div class="card empty">No analysed resume yet. <a href="/resume-upload.html">Upload one</a>.</div>'; return; }
+    const r = await api(`/resumes/${id}/`);
+    const a = r.analysis || {}, p = a.predictions || {};
+    $("#sub").textContent = `${r.original_filename} · analysed ${fmtDate(r.processed_at)}`;
+    const warn = (a.extraction?.warnings || []).map(w => `<div class="alert alert-warn">${esc(w)}</div>`).join("");
+    const domains = Object.entries(a.skills_by_domain || {}).map(([d, s]) => `<div style="margin-bottom:.6rem"><div class="small muted">${esc(DOMAIN_LABELS[d] || d)}</div>${tags(s)}</div>`).join("");
+    const cat = p.category, k = p.keras_category, sen = p.pytorch_seniority;
+    const probRows = (cat?.top_categories || []).map(([l, v]) => ({ label: l, value: Math.round(v * 100) }));
+    $("#content").innerHTML = `${warn}
+    <div class="grid grid-4">
+      <div class="card stat"><div class="label">Skills found</div><div class="value">${(a.skills || []).length}</div></div>
+      <div class="card stat"><div class="label">Experience</div><div class="value">${r.experience.total_years ?? 0} y</div><div class="small muted">${esc((r.experience.method || "").replace(/_/g, " "))}</div></div>
+      <div class="card stat"><div class="label">Education</div><div class="value" style="font-size:1.4rem">${esc(r.education.highest_level)}</div></div>
+      <div class="card stat"><div class="label">Readiness score*</div><div class="value">${p.readiness?.readiness_score ?? "–"}</div></div>
+    </div>
+    <div class="grid grid-2" style="margin-top:1rem">
+      <div class="card"><h2>Extracted skills by domain</h2>${domains || '<div class="empty">No skills detected</div>'}</div>
+      <div class="card"><h2>Model predictions</h2>
+        <dl class="kv">
+          <dt>Job category (scikit-learn)</dt><dd>${esc(cat?.category || "–")} ${cat?.confidence ? `<span class="muted small">(${Math.round(cat.confidence * 100)}%)</span>` : ""}</dd>
+          <dt>Job category (Keras MLP)</dt><dd>${esc(k?.category || "–")} ${k?.confidence ? `<span class="muted small">(${Math.round(k.confidence * 100)}%)</span>` : ""}</dd>
+          <dt>Seniority (PyTorch)</dt><dd>${esc(sen?.seniority || "–")} ${sen?.confidence ? `<span class="muted small">(${Math.round(sen.confidence * 100)}%)</span>` : ""}</dd>
+          <dt>Skill cluster (K-Means)</dt><dd>${esc(p.cluster?.cluster_name || "–")}</dd>
+        </dl>
+        <h3 style="margin-top:1rem">Category probabilities</h3>${bars(probRows, { suffix: "%", max: 100 })}
+        <p class="small muted" style="margin-top:.75rem">${esc(p.readiness?.disclaimer || "")}</p>
+      </div>
+    </div>
+    <div class="grid grid-2" style="margin-top:1rem">
+      <div class="card"><h2>Suggestions</h2>${(a.recommendations || []).length ? `<ul>${a.recommendations.map(t => `<li>${esc(t)}</li>`).join("")}</ul>` : '<p class="muted">Your resume covers the basics well.</p>'}
+        <div class="row"><a class="btn btn-sm" href="/skill-gap.html">Skill gap analysis</a><a class="btn btn-sm btn-outline" href="/recommended-jobs.html">Recommended jobs</a></div></div>
+      <div class="card"><h2>Education &amp; experience details</h2>
+        <dl class="kv"><dt>Degrees found</dt><dd>${esc((r.education.degrees_found || []).join(", ") || "–")}</dd>
+        <dt>Positions with dates</dt><dd>${r.experience.positions_found ?? 0}</dd><dt>Projects</dt><dd>${a.num_projects ?? 0}</dd><dt>Certifications</dt><dd>${a.num_certifications ?? 0}</dd>
+        <dt>Pages / OCR pages</dt><dd>${a.extraction?.page_count ?? "–"} / ${(a.extraction?.ocr_pages || []).length}</dd></dl>
+        ${(r.education.details || []).length ? `<ul class="small">${r.education.details.map(d => `<li>${esc(d)}</li>`).join("")}</ul>` : ""}</div>
+    </div>
+    <div class="card" style="margin-top:1rem"><h2>Extracted text</h2><pre class="text">${esc(r.extracted_text)}</pre>
+      <details><summary class="small">Cleaned text (stop-words removed)</summary><pre class="text">${esc(r.cleaned_text)}</pre></details></div>`;
+  } catch (e) { $("#content").innerHTML = ""; showAlert($("#alert"), e.message); }
+});
+</script></body></html>
