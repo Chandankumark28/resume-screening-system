@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Candidate search · TalentMatch AI</title>
+<link rel="stylesheet" href="/css/styles.css">
+<script src="/js/app.js"></script>
+</head>
+<body>
+<main class="container">
+  <div class="page-head"><div><h1>Candidates</h1><p class="muted">Search the talent pool by skills, or rank candidates against one of your jobs.</p></div></div>
+  <div id="alert" class="hidden"></div>
+  <div class="card" style="margin-bottom:1rem">
+    <div class="grid grid-4">
+      <div><label for="job">Rank for job</label><select id="job"><option value="">— skill search mode —</option></select></div>
+      <div><label for="scope">Rank scope</label><select id="scope"><option value="applicants">Applicants only</option><option value="all">Entire talent pool</option></select></div>
+      <div><label for="skills">Skills (comma separated)</label><input id="skills" placeholder="python, django"></div>
+      <div><label for="minexp">Min. experience</label><input id="minexp" type="number" min="0" step="0.5"></div>
+    </div>
+    <div class="row" style="margin-top:.75rem"><label style="margin:0"><input type="checkbox" id="all" style="width:auto"> must have all skills</label><span class="spacer"></span><button class="btn" id="go">Search</button></div>
+  </div>
+  <div class="card table-wrap"><div id="title" class="small muted" style="margin-bottom:.5rem"></div><table><thead id="head"></thead><tbody id="rows"></tbody></table><div class="pager" id="pager"></div></div>
+</main>
+<div class="modal-backdrop hidden" id="modal"><div class="modal" id="modalBody"></div></div>
+<script>
+document.addEventListener("DOMContentLoaded", async () => {
+  if (!requireRole("recruiter", "admin")) return;
+  const jobs = await api("/jobs/?mine=true&page_size=100");
+  $("#job").innerHTML += jobs.results.map(j => `<option value="${j.id}">${esc(j.title)} (${j.applicant_count} applicants)</option>`).join("");
+  if (qs("job")) $("#job").value = qs("job");
+  let page = 1;
+  const openCandidate = async (id) => {
+    $("#modal").classList.remove("hidden"); $("#modalBody").innerHTML = '<span class="spinner"></span>';
+    try {
+      const d = await api(`/candidates/${id}/`), p = d.profile, a = d.resume?.analysis;
+      $("#modalBody").innerHTML = `<div class="row"><h2 style="margin:0">${esc(p.full_name)}</h2><span class="spacer"></span><button class="btn btn-ghost btn-sm" id="close">Close</button></div>
+        <p class="muted">${esc(p.headline || "")} · ${esc(p.location || "")}</p>
+        <dl class="kv"><dt>Email</dt><dd>${esc(d.contact.email)}</dd><dt>Experience</dt><dd>${Number(p.years_experience)} years</dd><dt>Education</dt><dd>${esc(p.education_level)}</dd>
+        <dt>Predicted category</dt><dd>${esc(p.predicted_category || "–")}</dd><dt>Skill cluster</dt><dd>${esc(p.cluster_name || "–")}</dd>
+        <dt>Readiness score*</dt><dd>${p.readiness_score ?? "–"}</dd></dl>
+        <h3 style="margin-top:1rem">Skills</h3>${tags(p.skills)}
+        ${a ? `<h3 style="margin-top:1rem">Resume analysis</h3><p class="small">${esc(d.resume.original_filename)} · ${a.word_count} words · ${a.num_projects} projects · ${a.num_certifications} certifications</p>
+          ${a.predictions?.pytorch_seniority ? `<p class="small">Seniority (PyTorch, experimental): <b>${esc(a.predictions.pytorch_seniority.seniority)}</b></p>` : ""}` : '<p class="small muted" style="margin-top:1rem">No uploaded resume (synthetic sample profile).</p>'}
+        <h3 style="margin-top:1rem">Applications to your jobs</h3>${d.applications_to_my_jobs.length ? d.applications_to_my_jobs.map(x => `<div class="row" style="margin-bottom:.4rem">
+          <span>${esc(x.job__title)}</span>${badge(x.status)}<span class="small muted">${x.match_score != null ? Math.round(x.match_score) + "%" : ""}</span><span class="spacer"></span>
+          <select data-app="${x.id}" style="width:auto">${["applied", "reviewing", "shortlisted", "rejected", "hired"].map(s => `<option ${s === x.status ? "selected" : ""}>${s}</option>`).join("")}</select></div>`).join("") : '<p class="muted small">None</p>'}
+        <p class="small muted">*Experimental, synthetic-data model output. Use as a decision aid only.</p>`;
+      $("#close").onclick = () => $("#modal").classList.add("hidden");
+      document.querySelectorAll("select[data-app]").forEach(s => s.onchange = async () => {
+        try { await api(`/applications/${s.dataset.app}/`, { method: "PATCH", body: { status: s.value } }); openCandidate(id); } catch (e) { alert(e.message); } });
+    } catch (e) { $("#modalBody").innerHTML = `<div class="alert alert-error">${esc(e.message)}</div><button class="btn btn-ghost" onclick="document.getElementById('modal').classList.add('hidden')">Close</button>`; }
+  };
+  const load = async () => {
+    $("#rows").innerHTML = '<tr><td colspan="7"><span class="spinner"></span></td></tr>';
+    try {
+      const jobId = $("#job").value;
+      if (jobId) {
+        const d = await api(`/jobs/${jobId}/rank-candidates/`, { method: "POST", body: { scope: $("#scope").value } });
+        const min = Number($("#minexp").value || 0);
+        const rows = d.ranking.filter(r => r.years_experience >= min);
+        $("#title").textContent = `${rows.length} candidates ranked by match score for this job (${$("#scope").value === "all" ? "entire talent pool" : "applicants"})`;
+        $("#head").innerHTML = "<tr><th>#</th><th>Match</th><th>Candidate</th><th>Experience</th><th>Matched skills</th><th>Missing required</th></tr>";
+        $("#rows").innerHTML = rows.length ? rows.map((r, i) => `<tr><td>${i + 1}</td><td>${scoreRing(r.match_score)}</td>
+          <td><a href="#" data-c="${r.candidate_id}">${esc(r.full_name)}</a><div class="small muted">${esc(r.predicted_category || "")}</div></td><td>${r.years_experience} y</td>
+          <td>${tags(r.matched_skills, "tag-have")}</td><td>${tags(r.missing_skills, "tag-missing")}</td></tr>`).join("") : '<tr><td colspan="6" class="empty">No candidates to rank.</td></tr>';
+        $("#pager").innerHTML = "";
+      } else {
+        const params = new URLSearchParams({ page });
+        if ($("#skills").value) params.set("skills", $("#skills").value);
+        if ($("#minexp").value) params.set("min_experience", $("#minexp").value);
+        if ($("#all").checked) params.set("match", "all");
+        const d = await api(`/candidates/search/?${params}`);
+        d._page = page;
+        $("#title").textContent = $("#skills").value ? "Candidates ordered by number of matching skills" : "All candidates (ordered by readiness score)";
+        $("#head").innerHTML = "<tr><th>Candidate</th><th>Category</th><th>Experience</th><th>Education</th><th>Skills</th><th>Matched</th></tr>";
+        $("#rows").innerHTML = d.results.length ? d.results.map(c => `<tr><td><a href="#" data-c="${c.id}">${esc(c.full_name)}</a><div class="small muted">${esc(c.location || "")}</div></td>
+          <td>${esc(c.predicted_category || "–")}</td><td>${Number(c.years_experience)} y</td><td>${esc(c.education_level)}</td><td>${tags(c.skills.slice(0, 8))}</td><td>${c.matched_skill_count ?? "–"}</td></tr>`).join("")
+          : '<tr><td colspan="6" class="empty">No candidates match.</td></tr>';
+        pager($("#pager"), d, (p) => { page = p; load(); });
+      }
+      document.querySelectorAll("[data-c]").forEach(a => a.onclick = (e) => { e.preventDefault(); openCandidate(a.dataset.c); });
+    } catch (e) { $("#rows").innerHTML = ""; showAlert($("#alert"), e.message); }
+  };
+  $("#go").onclick = () => { page = 1; load(); };
+  $("#job").onchange = () => { page = 1; load(); };
+  load();
+  if (qs("candidate")) openCandidate(qs("candidate"));
+});
+</script></body></html>

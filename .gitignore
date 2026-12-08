@@ -1,0 +1,22 @@
+# Secrets
+.env
+*.pem
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ipynb_checkpoints/
+# Django
+backend/media/
+backend/staticfiles/
+backend/db.sqlite3
+*.log
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+# Build artefacts
+dist/
+*.zip

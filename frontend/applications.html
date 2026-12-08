@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Application history · TalentMatch AI</title>
+<link rel="stylesheet" href="/css/styles.css">
+<script src="/js/app.js"></script>
+</head>
+<body>
+<main class="container">
+  <div class="page-head"><div><h1>Application history</h1><p class="muted">Track the status of every job you applied to.</p></div>
+    <select id="status" style="width:auto"><option value="">All statuses</option><option>applied</option><option>reviewing</option><option>shortlisted</option><option>rejected</option><option>hired</option><option>withdrawn</option></select></div>
+  <div id="alert" class="hidden"></div>
+  <div class="card table-wrap"><table><thead><tr><th>Job</th><th>Company</th><th>Match</th><th>Status</th><th>Applied</th><th></th></tr></thead><tbody id="rows"></tbody></table>
+  <div class="pager" id="pager"></div></div>
+</main>
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  if (!requireRole("candidate")) return;
+  let page = 1;
+  const load = async () => {
+    try {
+      const st = $("#status").value;
+      const d = await api(`/applications/?page=${page}${st ? "&status=" + st : ""}`);
+      d._page = page;
+      $("#rows").innerHTML = d.results.length ? d.results.map(a => `<tr><td><a href="/job-details.html?id=${a.job}">${esc(a.job_title)}</a></td><td>${esc(a.company)}</td>
+        <td>${a.match_score != null ? Math.round(a.match_score) + "%" : "–"}</td><td>${badge(a.status)}</td><td>${fmtDate(a.applied_at)}</td>
+        <td>${["applied", "reviewing"].includes(a.status) ? `<button class="btn btn-ghost btn-sm" data-w="${a.id}">Withdraw</button>` : ""}</td></tr>`).join("")
+        : '<tr><td colspan="6" class="empty">No applications yet. <a href="/recommended-jobs.html">Browse recommended jobs</a>.</td></tr>';
+      pager($("#pager"), d, (p) => { page = p; load(); });
+      document.querySelectorAll("button[data-w]").forEach(b => b.onclick = async () => {
+        if (!confirm("Withdraw this application?")) return;
+        try { await api(`/applications/${b.dataset.w}/withdraw/`, { method: "POST" }); load(); } catch (e) { showAlert($("#alert"), e.message); }
+      });
+    } catch (e) { showAlert($("#alert"), e.message); }
+  };
+  $("#status").onchange = () => { page = 1; load(); };
+  load();
+});
+</script></body></html>

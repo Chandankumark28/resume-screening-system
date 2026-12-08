@@ -1,0 +1,11 @@
+.env
+.git
+**/__pycache__
+**/*.pyc
+backend/media
+backend/db.sqlite3
+backend/staticfiles
+data/raw
+notebooks/.ipynb_checkpoints
+docs/screenshots
+*.zip

@@ -1,0 +1,10 @@
+* text=auto
+*.sh text eol=lf
+*.pdf binary
+*.png binary
+*.jpg binary
+*.docx binary
+*.joblib binary
+*.keras binary
+*.pt binary
+*.npz binary

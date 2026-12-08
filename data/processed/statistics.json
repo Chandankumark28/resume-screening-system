@@ -1,0 +1,142 @@
+{
+  "n_train_candidates": 1400,
+  "n_jobs": 350,
+  "n_applications": 3952,
+  "describe_numeric": {
+    "years_experience": {
+      "count": 1400.0,
+      "mean": 3.541,
+      "std": 2.46,
+      "min": 0.0,
+      "25%": 1.8,
+      "50%": 2.9,
+      "75%": 4.7,
+      "max": 17.5
+    },
+    "education_index": {
+      "count": 1400.0,
+      "mean": 2.259,
+      "std": 0.682,
+      "min": 1.0,
+      "25%": 2.0,
+      "50%": 2.0,
+      "75%": 3.0,
+      "max": 4.0
+    },
+    "num_skills": {
+      "count": 1400.0,
+      "mean": 9.405,
+      "std": 2.437,
+      "min": 4.0,
+      "25%": 8.0,
+      "50%": 9.0,
+      "75%": 11.0,
+      "max": 15.0
+    },
+    "num_projects": {
+      "count": 1400.0,
+      "mean": 3.015,
+      "std": 1.762,
+      "min": 0.0,
+      "25%": 2.0,
+      "50%": 3.0,
+      "75%": 4.0,
+      "max": 10.0
+    },
+    "num_certifications": {
+      "count": 1400.0,
+      "mean": 1.151,
+      "std": 1.058,
+      "min": 0.0,
+      "25%": 0.0,
+      "50%": 1.0,
+      "75%": 2.0,
+      "max": 6.0
+    },
+    "demand_ratio": {
+      "count": 1400.0,
+      "mean": 0.612,
+      "std": 0.189,
+      "min": 0.0,
+      "25%": 0.5,
+      "50%": 0.615,
+      "75%": 0.75,
+      "max": 1.0
+    },
+    "readiness_score": {
+      "count": 1400.0,
+      "mean": 77.493,
+      "std": 14.049,
+      "min": 28.85,
+      "25%": 67.618,
+      "50%": 76.825,
+      "75%": 88.112,
+      "max": 100.0
+    }
+  },
+  "category_counts_train": {
+    "Machine Learning Engineer": 220,
+    "Backend Developer": 204,
+    "Full Stack Developer": 201,
+    "Frontend Developer": 199,
+    "Mobile Developer": 197,
+    "Data Analyst": 190,
+    "DevOps Engineer": 189
+  },
+  "top_demanded_skills": {
+    "git": 100,
+    "python": 97,
+    "docker": 80,
+    "javascript": 60,
+    "rest api": 56,
+    "mysql": 51,
+    "sql": 48,
+    "css": 48,
+    "react": 41,
+    "numpy": 40,
+    "html": 38,
+    "statistics": 37,
+    "typescript": 36,
+    "django": 35,
+    "java": 35
+  },
+  "most_undersupplied_skills_pp": {
+    "python": 1.66,
+    "git": 1.6,
+    "docker": 1.28,
+    "css": 0.95,
+    "javascript": 0.77
+  },
+  "tests": {
+    "anova_experience_across_categories": {
+      "F": 1.51,
+      "p_value": 0.17102320925745484
+    },
+    "chi2_category_vs_education": {
+      "chi2": 23.005,
+      "dof": 18,
+      "p_value": 0.19041139495581433
+    },
+    "pearson_experience_vs_readiness": {
+      "r": 0.7395,
+      "p_value": 1.5571650443966642e-242
+    },
+    "spearman_num_skills_vs_readiness": {
+      "rho": 0.2204,
+      "p_value": 7.403138930780573e-17
+    },
+    "welch_t_num_skills_ML_vs_DataAnalyst": {
+      "t": 1.361,
+      "p_value": 0.17420385180602918,
+      "mean_ml": 9.605,
+      "mean_da": 9.279
+    }
+  },
+  "application_status_counts": {
+    "applied": 1184,
+    "reviewing": 968,
+    "rejected": 823,
+    "shortlisted": 789,
+    "hired": 188
+  }
+}

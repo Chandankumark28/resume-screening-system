@@ -1,0 +1,4 @@
+# Full local development environment (backend + AI service + notebooks + tests).
+-r requirements-backend.txt
+-r requirements-ai.txt
+-r requirements-dev.txt

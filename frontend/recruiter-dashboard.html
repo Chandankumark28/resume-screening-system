@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recruiter dashboard · TalentMatch AI</title>
+<link rel="stylesheet" href="/css/styles.css">
+<script src="/js/app.js"></script>
+</head>
+<body>
+<main class="container">
+  <div class="page-head"><div><h1 id="hello">Recruiter dashboard</h1><p class="muted" id="sub"></p></div><a class="btn" href="/job-management.html?new=1">Post a job</a></div>
+  <div id="alert" class="hidden"></div>
+  <div class="grid grid-4" id="stats"></div>
+  <div class="grid grid-2" style="margin-top:1rem">
+    <div class="card"><h2>Your job postings</h2><div class="table-wrap"><table><thead><tr><th>Job</th><th>Applicants</th><th>Shortlisted</th><th>Avg match</th><th></th></tr></thead><tbody id="jobs"></tbody></table></div></div>
+    <div class="card"><h2>Applications by status</h2><div id="status"></div></div>
+  </div>
+  <div class="card" style="margin-top:1rem"><h2>Recent applications</h2><div class="table-wrap"><table><thead><tr><th>Candidate</th><th>Job</th><th>Match</th><th>Status</th><th>Applied</th></tr></thead><tbody id="recent"></tbody></table></div></div>
+</main>
+<script>
+document.addEventListener("DOMContentLoaded", async () => {
+  if (!requireRole("recruiter", "admin")) return;
+  try {
+    const d = await api("/recruiters/me/dashboard/");
+    $("#hello").textContent = `Welcome, ${d.profile.full_name}`;
+    $("#sub").textContent = `${d.profile.company_name}${d.profile.designation ? " · " + d.profile.designation : ""}`;
+    const s = d.stats, tile = (l, v) => `<div class="card stat"><div class="label">${l}</div><div class="value">${v}</div></div>`;
+    $("#stats").innerHTML = tile("Active jobs", s.jobs_active) + tile("Total jobs", s.jobs_total) + tile("Applications", s.applications_total)
+      + tile("Avg. match score", s.average_match_score ? Math.round(s.average_match_score) + "%" : "–");
+    $("#jobs").innerHTML = d.jobs.length ? d.jobs.map(j => `<tr><td><a href="/job-details.html?id=${j.id}">${esc(j.title)}</a>${j.is_active ? "" : ' <span class="badge badge-withdrawn">inactive</span>'}</td>
+      <td>${j.applicants}</td><td>${j.shortlisted}</td><td>${j.avg_score ?? "–"}</td><td><a class="small" href="/candidate-search.html?job=${j.id}">Rank →</a></td></tr>`).join("")
+      : '<tr><td colspan="5" class="empty">No jobs yet.</td></tr>';
+    $("#status").innerHTML = bars(Object.entries(s.applications_by_status).map(([label, value]) => ({ label, value })));
+    $("#recent").innerHTML = d.recent_applications.length ? d.recent_applications.map(a => `<tr><td><a href="/candidate-search.html?candidate=${a.candidate_id}">${esc(a.candidate)}</a></td>
+      <td>${esc(a.job)}</td><td>${a.match_score != null ? Math.round(a.match_score) + "%" : "–"}</td><td>${badge(a.status)}</td><td>${fmtDate(a.applied_at)}</td></tr>`).join("")
+      : '<tr><td colspan="5" class="empty">No applications yet.</td></tr>';
+  } catch (e) { showAlert($("#alert"), e.message); }
+});
+</script></body></html>

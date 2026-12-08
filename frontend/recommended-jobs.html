@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recommended jobs · TalentMatch AI</title>
+<link rel="stylesheet" href="/css/styles.css">
+<script src="/js/app.js"></script>
+</head>
+<body>
+<main class="container">
+  <div class="page-head"><div><h1>Recommended jobs</h1><p class="muted">Ranked by TF-IDF cosine similarity, required-skill coverage and experience fit.</p></div>
+    <button class="btn btn-outline" id="refresh">Refresh recommendations</button></div>
+  <div id="alert" class="hidden"></div>
+  <div class="card row" style="margin-bottom:1rem"><label for="min" style="margin:0">Minimum match</label>
+    <select id="min" style="width:auto"><option value="">Any</option><option>40</option><option>60</option><option>75</option></select></div>
+  <div id="list" class="stack"><span class="spinner"></span></div>
+  <div class="pager" id="pager"></div>
+</main>
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  if (!requireRole("candidate")) return;
+  let page = 1;
+  const load = async () => {
+    try {
+      const min = $("#min").value;
+      const d = await api(`/recommendations/?page=${page}${min ? "&min_score=" + min : ""}`);
+      d._page = page;
+      $("#list").innerHTML = d.results.length ? d.results.map(r => jobCard(r.job, r.match_score, `
+        <div class="small" style="margin-top:.6rem"><b>Matched:</b> ${tags(r.matched_skills, "tag-have")}</div>
+        <div class="small" style="margin-top:.4rem"><b>Missing required:</b> ${tags(r.missing_skills, "tag-missing")}</div>
+        <div class="small muted" style="margin-top:.4rem">Text similarity ${Math.round(r.components.text_similarity * 100)}% · required coverage ${Math.round(r.components.required_coverage * 100)}% · experience fit ${Math.round(r.components.experience_fit * 100)}%</div>`)).join("")
+        : '<div class="card empty">No recommendations yet — <a href="/resume-upload.html">upload your resume</a> first.</div>';
+      pager($("#pager"), d, (p) => { page = p; load(); });
+    } catch (e) { showAlert($("#alert"), e.message); }
+  };
+  $("#min").onchange = () => { page = 1; load(); };
+  $("#refresh").onclick = async (ev) => {
+    setLoading(ev.target, true, "Scoring jobs...");
+    try { const r = await api("/recommendations/refresh/", { method: "POST" }); showAlert($("#alert"), `${r.generated} recommendations generated.`, "success"); page = 1; await load(); }
+    catch (e) { showAlert($("#alert"), e.message); }
+    setLoading(ev.target, false);
+  };
+  load();
+});
+</script></body></html>

@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Job management · TalentMatch AI</title>
+<link rel="stylesheet" href="/css/styles.css">
+<script src="/js/app.js"></script>
+</head>
+<body>
+<main class="container">
+  <div class="page-head"><div><h1>Job management</h1><p class="muted">Create, edit, deactivate and delete your job postings.</p></div><button class="btn" id="newBtn">+ New job</button></div>
+  <div id="alert" class="hidden"></div>
+  <div class="card row" style="margin-bottom:1rem"><input id="q" placeholder="Search your jobs..." style="max-width:320px">
+    <select id="active" style="width:auto"><option value="">All</option><option value="true">Active</option><option value="false">Inactive</option></select></div>
+  <div class="card table-wrap"><table><thead><tr><th>Title</th><th>Category</th><th>Location</th><th>Applicants</th><th>Status</th><th>Actions</th></tr></thead><tbody id="rows"></tbody></table><div class="pager" id="pager"></div></div>
+</main>
+<div class="modal-backdrop hidden" id="modal"><div class="modal">
+  <h2 id="modalTitle">New job</h2><div id="formAlert" class="hidden"></div>
+  <form id="form">
+    <div class="field"><label for="title">Title</label><input id="title" required maxlength="200"></div>
+    <div class="grid grid-2"><div class="field"><label for="category">Category</label><select id="category"></select></div>
+      <div class="field"><label for="employment_type">Employment type</label><select id="employment_type"><option>Full-time</option><option>Part-time</option><option>Contract</option><option>Internship</option></select></div></div>
+    <div class="grid grid-3"><div class="field"><label for="location">Location</label><input id="location"></div>
+      <div class="field"><label for="min_experience">Min. experience (yrs)</label><input id="min_experience" type="number" min="0" max="40" step="0.5" value="0"></div>
+      <div class="field"><label for="is_active">Status</label><select id="is_active"><option value="true">Active</option><option value="false">Inactive</option></select></div></div>
+    <div class="grid grid-2"><div class="field"><label for="salary_min">Salary min (₹/yr)</label><input id="salary_min" type="number" min="0"></div>
+      <div class="field"><label for="salary_max">Salary max (₹/yr)</label><input id="salary_max" type="number" min="0"></div></div>
+    <div class="field"><label for="required_skills">Required skills (comma separated)</label><input id="required_skills" required placeholder="python, django, mysql" list="skillList"></div>
+    <div class="field"><label for="preferred_skills">Preferred skills (comma separated)</label><input id="preferred_skills" placeholder="docker, aws"></div>
+    <div class="field"><label for="description">Description</label><textarea id="description" required></textarea></div>
+    <div class="row"><button class="btn" id="save">Save job</button><button type="button" class="btn btn-ghost" id="cancel">Cancel</button></div>
+  </form>
+</div></div>
+<script>
+const CATS = ["Backend Developer", "Data Analyst", "DevOps Engineer", "Frontend Developer", "Full Stack Developer", "Machine Learning Engineer", "Mobile Developer"];
+document.addEventListener("DOMContentLoaded", () => {
+  const user = requireRole("recruiter", "admin");
+  if (!user) return;
+  $("#category").innerHTML = CATS.map(c => `<option>${c}</option>`).join("");
+  let page = 1, editing = null;
+  const split = (v) => v.split(",").map(s => s.trim()).filter(Boolean);
+  const load = async () => {
+    try {
+      const params = new URLSearchParams({ page, mine: "true" });
+      if ($("#q").value) params.set("search", $("#q").value);
+      if ($("#active").value) params.set("is_active", $("#active").value);
+      const d = await api(`/jobs/?${params}`);
+      d._page = page;
+      $("#rows").innerHTML = d.results.length ? d.results.map(j => `<tr><td><a href="/job-details.html?id=${j.id}">${esc(j.title)}</a><div class="small muted">${esc(j.skills.required.join(", "))}</div></td>
+        <td>${esc(j.category)}</td><td>${esc(j.location)}</td><td><a href="/candidate-search.html?job=${j.id}">${j.applicant_count}</a></td>
+        <td>${j.is_active ? badge("shortlisted").replace("shortlisted", "active") : badge("withdrawn").replace("withdrawn", "inactive")}</td>
+        <td class="row"><button class="btn btn-ghost btn-sm" data-edit="${j.id}">Edit</button><button class="btn btn-ghost btn-sm" data-toggle="${j.id}" data-active="${j.is_active}">${j.is_active ? "Deactivate" : "Activate"}</button>
+        <button class="btn btn-danger btn-sm" data-del="${j.id}">Delete</button></td></tr>`).join("")
+        : '<tr><td colspan="6" class="empty">No jobs found.</td></tr>';
+      pager($("#pager"), d, (p) => { page = p; load(); });
+      document.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => openForm(d.results.find(j => j.id == b.dataset.edit)));
+      document.querySelectorAll("[data-toggle]").forEach(b => b.onclick = async () => {
+        try { await api(`/jobs/${b.dataset.toggle}/`, { method: "PATCH", body: { is_active: b.dataset.active !== "true" } }); load(); } catch (e) { showAlert($("#alert"), e.message); } });
+      document.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
+        if (!confirm("Delete this job and all of its applications? This cannot be undone.")) return;
+        try { await api(`/jobs/${b.dataset.del}/`, { method: "DELETE" }); showAlert($("#alert"), "Job deleted.", "success"); load(); } catch (e) { showAlert($("#alert"), e.message); } });
+    } catch (e) { showAlert($("#alert"), e.message); }
+  };
+  function openForm(job) {
+    editing = job ? job.id : null;
+    $("#modalTitle").textContent = job ? "Edit job" : "New job";
+    $("#formAlert").classList.add("hidden");
+    const f = job || { title: "", category: CATS[0], employment_type: "Full-time", location: "", min_experience: 0, salary_min: "", salary_max: "", is_active: true, description: "", skills: { required: [], preferred: [] } };
+    ["title", "category", "employment_type", "location", "min_experience", "description"].forEach(k => $("#" + k).value = f[k] ?? "");
+    $("#salary_min").value = f.salary_min ?? ""; $("#salary_max").value = f.salary_max ?? "";
+    $("#is_active").value = String(f.is_active);
+    $("#required_skills").value = f.skills.required.join(", "); $("#preferred_skills").value = f.skills.preferred.join(", ");
+    $("#modal").classList.remove("hidden");
+  }
+  $("#newBtn").onclick = () => openForm(null);
+  $("#cancel").onclick = () => $("#modal").classList.add("hidden");
+  $("#form").onsubmit = async (e) => {
+    e.preventDefault();
+    const body = { title: $("#title").value.trim(), category: $("#category").value, employment_type: $("#employment_type").value,
+      location: $("#location").value.trim(), min_experience: $("#min_experience").value || 0, is_active: $("#is_active").value === "true",
+      salary_min: $("#salary_min").value || null, salary_max: $("#salary_max").value || null, description: $("#description").value.trim(),
+      required_skills: split($("#required_skills").value), preferred_skills: split($("#preferred_skills").value) };
+    const btn = $("#save"); setLoading(btn, true, "Saving...");
+    try {
+      await api(editing ? `/jobs/${editing}/` : "/jobs/", { method: editing ? "PATCH" : "POST", body });
+      $("#modal").classList.add("hidden"); showAlert($("#alert"), editing ? "Job updated." : "Job created.", "success"); load();
+    } catch (err) { showAlert($("#formAlert"), err.message); }
+    setLoading(btn, false);
+  };
+  let t; $("#q").oninput = () => { clearTimeout(t); t = setTimeout(() => { page = 1; load(); }, 300); };
+  $("#active").onchange = () => { page = 1; load(); };
+  load();
+  if (qs("new")) openForm(null);
+  if (qs("edit")) api(`/jobs/${qs("edit")}/`).then(openForm).catch(e => showAlert($("#alert"), e.message));
+});
+</script></body></html>

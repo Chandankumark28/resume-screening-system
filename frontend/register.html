@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Create account · TalentMatch AI</title>
+<link rel="stylesheet" href="/css/styles.css">
+<script src="/js/app.js"></script>
+</head>
+<body>
+<main class="auth-wrap">
+  <aside class="auth-side">
+    <div><h2>Join TalentMatch AI</h2><p style="opacity:.9">One platform for candidates and recruiters.</p>
+      <ul><li>Instant AI resume analysis</li><li>Jobs ranked by match percentage</li><li>Personalised skill gap report</li><li>Recruiters: rank applicants in one click</li></ul></div>
+    <p class="small" style="opacity:.75">Your data is used only to provide matching inside this platform.</p>
+  </aside>
+  <section class="auth-form">
+    <h1>Create your account</h1><p class="muted">Choose how you want to use TalentMatch.</p>
+    <div id="alert" class="hidden"></div>
+    <form id="form" novalidate>
+      <div class="role-toggle">
+        <input type="radio" name="role" id="r-c" value="candidate" checked><label for="r-c">👤 I'm a candidate</label>
+        <input type="radio" name="role" id="r-r" value="recruiter"><label for="r-r">💼 I'm a recruiter</label>
+      </div>
+      <div class="field"><label for="full_name">Full name</label><input id="full_name" required maxlength="150" placeholder="Jane Doe"></div>
+      <div class="field hidden" id="companyField"><label for="company_name">Company name</label><input id="company_name" maxlength="200" placeholder="Acme Inc."></div>
+      <div class="field"><label for="email">Email</label><input id="email" type="email" required autocomplete="email" placeholder="you@company.com"></div>
+      <div class="field"><label for="password">Password</label><input id="password" type="password" required minlength="8" autocomplete="new-password" placeholder="At least 8 characters"><div class="muted small" style="margin-top:.3rem">Use 8+ characters that aren't all numbers or a common password.</div></div>
+      <button class="btn" style="width:100%" id="submit">Create account</button>
+    </form>
+    <p class="small muted" style="margin-top:1.2rem;text-align:center">Already registered? <a href="/login.html">Log in</a></p>
+  </section>
+</main>
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const role = () => document.querySelector("input[name=role]:checked").value;
+  document.querySelectorAll("input[name=role]").forEach(r => r.onchange = () => $("#companyField").classList.toggle("hidden", role() !== "recruiter"));
+  $("#form").onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = $("#submit"); setLoading(btn, true, "Creating...");
+    try {
+      const data = await api("/auth/register/", { method: "POST", body: { role: role(), full_name: $("#full_name").value.trim(),
+        company_name: $("#company_name").value.trim(), email: $("#email").value.trim(), password: $("#password").value } });
+      Auth.save(data); location.href = homeFor(data.user.role);
+    } catch (err) { showAlert($("#alert"), err.message); setLoading(btn, false); }
+  };
+});
+</script></body></html>
